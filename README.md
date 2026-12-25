@@ -2,16 +2,16 @@
 
 Safari 起始页 / 收藏夹大图标管理器的 Web 版，参照 [Favman](https://github.com/shy-neon/Favman) 的功能与 Safari 缓存格式实现。
 
-## 单文件应用（推荐）
+## 点击即用（推荐）
 
-项目根目录的 **`FavmanWeb.app`** 即打包好的单文件应用（约 2.9 MB），双击即可运行，无需安装、无需 Node/Python 环境、无需额外文件：
+项目根目录的 **`FavmanWeb.app`** 是已编译好的原生 macOS 应用（Swift + 系统 SQLite3 / CryptoKit / AppKit），**运行不依赖 Node、Python、sqlite3 CLI 或任何安装**，在访达中双击即可：
 - 自动启动本机 127.0.0.1:8765 服务并打开浏览器
-- 自动连接真实的 Safari 图标缓存；若 macOS 首次拦截对 `~/Library/Safari` 的访问，会弹出与原版 Favman 相同的「授权访问」文件夹窗口（也可在「系统设置 → 隐私与安全性 → 完全磁盘访问权限」中勾选）
-- 界面、SQLite 引擎、JSZip、桥接服务与授权助手全部内嵌于可执行文件中
+- 首次运行时若 macOS 拦截对 `~/Library/Safari` 的访问，会弹出与原版 Favman 相同的「授权访问」文件夹窗口；选中 `~/Library/Safari` 点「授权」即可，只需一次（也可在「系统设置 → 隐私与安全性 → 完全磁盘访问权限」中勾选）
+- 完整界面（HTML/CSS/JS + sql.js + JSZip）与原生桥接服务均打包在 `.app` 内
 
-从 GitHub 下载或 clone 后直接双击 `FavmanWeb.app` 即可，无需安装。若 macOS 首次提示「无法打开，因为来自身份不明的开发者」，右键点击 →「打开」，或执行 `xattr -dr com.apple.quarantine FavmanWeb.app` 后再双击。
+从 GitHub 下载或 clone 后直接双击 `FavmanWeb.app`。若 macOS 提示「无法打开，因为来自身份不明的开发者」，右键点击 →「打开」，或执行 `xattr -dr com.apple.quarantine FavmanWeb.app` 后再双击。
 
-如需修改源码后重新生成应用：在项目目录执行 `python3 build-single.py`，会重新构建同目录下的 `FavmanWeb.app`。
+如需修改源码后重新生成：`python3 build-single.py`（构建时需要 Xcode Command Line Tools 提供 `swiftc`，运行应用不需要）。
 
 ## 功能
 
@@ -25,11 +25,13 @@ Safari 起始页 / 收藏夹大图标管理器的 Web 版，参照 [Favman](http
 - **自适应完美图标**：自动检测四角不透明、在 Safari 起始页显示为矩形的满幅图标，重制为 180×180 透明连续圆角（squircle）图标并切换为「透明 · 大」风格；支持单个适配与一键批量适配
 - **多图片格式**：支持 PNG / JPG / JPEG / WebP / SVG / ICO / GIF / BMP / AVIF / TIFF 等，自动等比缩放并转换为 Safari 所需的 180×180 PNG；批量拖放还能按文件名或书签标题匹配站点
 
-## 两种运行模式
+## 运行模式说明
 
-### 1. 本地模式（直接操作真实 Safari 缓存）
+上方 `FavmanWeb.app` 已内置原生桥接；以下为源码开发或无 Swift 编译环境时的备选桥接实现（API 完全兼容，仅监听 `127.0.0.1`，不联网）：
 
-浏览器不能直接读写 `~/Library/Safari/Touch Icons Cache`，因此需要一个本机桥接服务（仅监听 `127.0.0.1`，只用系统内置模块，不联网）。双击 `start.command`，或在终端运行：
+### 1. 本地桥接（备选）
+
+浏览器不能直接读写 `~/Library/Safari/Touch Icons Cache`，因此需要一个本机桥接服务。在终端运行：
 
 ```bash
 cd FavmanWeb

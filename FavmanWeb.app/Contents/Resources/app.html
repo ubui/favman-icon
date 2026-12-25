@@ -1275,13 +1275,20 @@ else if (typeof exports === 'object'){
 
   function showGrantDialog() {
     modal('需要授权访问 Safari 文件夹', `
-      <p>macOS 隐私保护阻止了本应用读取 <code>~/Library/Safari/Touch Icons Cache</code>（与原版 Favman 首次运行相同）。</p>
-      <p>点击下方「授权访问」，在弹出的访达窗口中选择 <code>~/Library/Safari/Touch Icons Cache</code> 并点「授权」即可。授权只需一次。</p>
+      <p>macOS 隐私保护阻止了本应用读取 Safari 的收藏夹与图标缓存（与原版 Favman 首次运行相同）。</p>
+      <p>点击下方「授权访问」，在弹出的访达窗口中选择 <code>~/Library/Safari</code> 文件夹并点「授权」即可。授权只需一次。</p>
       <p style="font-size:11.5px;color:#86868b">也可手动前往「系统设置 → 隐私与安全性 → 完全磁盘访问权限」勾选 Favman Web。</p>`,
-      [{ label: '使用浏览器模式' }, {
+      [{ label: state.mode === 'local' ? '先看全部缓存' : '使用浏览器模式', onClick: async () => {
+          if (state.mode === 'local') {
+            state.source = 'cache';
+            render();
+            await loadSites();
+            render();
+          }
+        } }, {
         label: '授权访问', cls: 'primary', onClick: async () => {
           const g = await bridgePost('/api/grant', {});
-          if (g.ok) { toast('授权成功，正在读取 Safari 图标…', 'success'); connectLocal(); }
+          if (g.ok) { toast('授权成功，正在读取 Safari 收藏夹…', 'success'); connectLocal(); }
           else toast('未获得授权：' + (g.error || '已取消'), 'error');
         }
       }]);
