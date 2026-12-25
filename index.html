@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0">
+<title>Favman Web — Safari 起始页图标管理器</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app" id="app">
+  <!-- Sidebar -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-head">
+      <div class="brand">
+        <div class="brand-mark"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#ffffff"/><rect x="12.5" y="12.5" width="39" height="39" rx="6" fill="none" stroke="#1c3d5a" stroke-width="2.75"/><rect x="20" y="20" width="24" height="24" rx="4.5" fill="#007aff"/></svg></div>
+        <div class="brand-text">
+          <strong>Favman</strong>
+          <span>Web Edition</span>
+        </div>
+      </div>
+      <div class="mode-badge" id="modeBadge">浏览器模式</div>
+    </div>
+
+    <div class="sidebar-actions">
+      <button class="icon-btn" id="btnAddSite" title="添加站点">
+        <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+      <button class="icon-btn" id="btnClean" title="清理站点列表">
+        <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+      </button>
+      <button class="icon-btn danger" id="btnDeleteSite" title="删除选中站点">
+        <svg viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg>
+      </button>
+      <button class="icon-btn" id="btnExport" title="导出备份">
+        <svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 17v3h16v-3"/></svg>
+      </button>
+      <button class="icon-btn" id="btnImport" title="导入备份">
+        <svg viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5M4 17v3h16v-3"/></svg>
+      </button>
+      <button class="icon-btn" id="btnPerfectBatch" title="一键适配所有直角图标">
+        <svg viewBox="0 0 24 24"><path d="M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2z"/></svg>
+      </button>
+      <button class="icon-btn" id="btnHelp" title="使用帮助">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 4 2c-.9.7-1.5 1.2-1.5 2.5M12 17h.01"/></svg>
+      </button>
+    </div>
+
+    <div class="source-tabs" id="sourceTabs">
+      <button class="src active" data-source="bookmarks">收藏夹</button>
+      <button class="src" data-source="cache">全部缓存</button>
+    </div>
+
+    <div class="search-wrap">
+      <svg class="search-icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <input type="text" id="search" placeholder="筛选站点…" autocomplete="off">
+      <span class="search-count" id="siteCount">0</span>
+    </div>
+
+    <div class="site-list" id="siteList"></div>
+
+    <div class="sidebar-foot">
+      <button class="text-btn" id="btnConnect" title="连接本地 Safari 缓存">
+        <span class="dot"></span><span id="connectLabel">连接本地 Safari</span>
+      </button>
+      <button class="icon-btn small" id="btnToggleSidebar" title="收起侧边栏">
+        <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>
+      </button>
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <main class="main">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="icon-btn small" id="btnShowSidebar" title="显示侧边栏">
+          <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>
+        </button>
+        <span class="topbar-title" id="topbarTitle">Safari 起始页图标</span>
+      </div>
+      <div class="topbar-right">
+        <button class="btn ghost" id="btnReset" title="恢复 Safari 默认图标">恢复默认</button>
+        <button class="btn primary" id="btnApply" title="重启 Safari 以应用更改">应用更改</button>
+      </div>
+    </header>
+
+    <!-- Empty / welcome state -->
+    <section class="welcome" id="welcome">
+      <div class="welcome-logo"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#ffffff"/><rect x="12.5" y="12.5" width="39" height="39" rx="6" fill="none" stroke="#1c3d5a" stroke-width="2.75"/><rect x="20" y="20" width="24" height="24" rx="4.5" fill="#007aff"/></svg></div>
+      <h1>自定义你的 Safari 起始页</h1>
+      <p>左侧选择站点，把图片拖进右侧区域即可替换。<br>支持图标风格、清理站点列表与一键恢复默认。</p>
+      <div class="welcome-cards">
+        <div class="wcard"><b>01 · 连接</b><span>点击左下角「连接本地 Safari」授权访问 Touch Icons Cache，或直接以浏览器模式体验。</span></div>
+        <div class="wcard"><b>02 · 拖放</b><span>选中站点后拖入图片（PNG / JPG / WebP / SVG / ICO 等），自动转为 Safari 所需格式；本地模式直接写入缓存，重启 Safari 生效。</span></div>
+        <div class="wcard"><b>03 · 风格</b><span>切换「玻璃小 / 透明大 / 玻璃大」三种 Safari 渲染样式，还原默认可一键完成。</span></div>
+      </div>
+      <div class="welcome-actions">
+        <button class="btn primary large" id="btnWelcomeConnect">连接本地 Safari 缓存</button>
+        <button class="btn ghost large" id="btnWelcomeDemo">使用演示数据体验</button>
+      </div>
+      <a class="credit" href="https://github.com/shy-neon/Favman" target="_blank" rel="noopener">参考原版 Favman · github.com/shy-neon/Favman</a>
+    </section>
+
+    <!-- Detail -->
+    <section class="detail" id="detail" hidden>
+      <div class="detail-head">
+        <div>
+          <div class="detail-kicker">SITE ICON</div>
+          <h2 id="detailName">—</h2>
+          <div class="detail-host" id="detailHost"></div>
+        </div>
+        <span class="status-pill" id="detailStatus">默认图标</span>
+      </div>
+
+      <div class="detail-grid">
+        <div class="preview-col">
+          <div class="preview-stage">
+            <div class="safari-tile" id="safariTile">
+              <img id="previewIcon" alt="icon preview">
+              <div class="tile-placeholder" id="tilePlaceholder">
+                <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 15l3-3 2 2 3-4"/></svg>
+                <span>无图标</span>
+              </div>
+            </div>
+          </div>
+          <div class="preview-caption" id="previewCaption">Safari 起始页预览</div>
+          <div class="md5-line">MD5 <code id="detailMd5"></code></div>
+        </div>
+
+        <div class="control-col">
+          <div class="panel">
+            <div class="panel-title">图标风格 <span>transparency_analysis_result</span></div>
+            <div class="style-options" id="styleOptions">
+              <button class="style-opt" data-style="0">
+                <div class="style-visual style-glass-small"><span></span></div>
+                <div class="style-info"><b>玻璃 · 小</b><small>Glass, small (0)</small></div>
+              </button>
+              <button class="style-opt" data-style="1">
+                <div class="style-visual style-transparent-big"><span></span></div>
+                <div class="style-info"><b>透明 · 大</b><small>Transparent, big (1)</small></div>
+              </button>
+              <button class="style-opt" data-style="2">
+                <div class="style-visual style-opaque"><span></span></div>
+                <div class="style-info"><b>不透明 · 大</b><small>Opaque, big (2)</small></div>
+              </button>
+              <button class="style-opt" data-style="3">
+                <div class="style-visual style-glass-big"><span></span></div>
+                <div class="style-info"><b>玻璃 · 大</b><small>Glass, big (3)</small></div>
+              </button>
+            </div>
+          </div>
+
+          <div class="panel" id="perfectPanel">
+            <div class="panel-title">自适应完美图标 <span id="perfectStatus">分析当前图标…</span></div>
+            <div class="perfect-body">
+              <div class="perfect-compare">
+                <div class="cmp-item"><div class="cmp-box" id="cmpBefore"></div><span>当前图标</span></div>
+                <div class="cmp-arrow">→</div>
+                <div class="cmp-item"><div class="cmp-box" id="cmpAfter"></div><span>适配预览</span></div>
+              </div>
+              <div class="perfect-opts">
+                <label>圆角形状
+                  <select id="perfectShape">
+                    <option value="squircle">macOS 连续圆角（推荐）</option>
+                    <option value="rounded">标准圆角</option>
+                    <option value="circle">圆形</option>
+                  </select>
+                </label>
+                <label>内容留白
+                  <select id="perfectPadding">
+                    <option value="0">填满（推荐）</option>
+                    <option value="0.08">轻微留白</option>
+                    <option value="0.14">舒适留白</option>
+                  </select>
+                </label>
+              </div>
+              <div class="perfect-actions">
+                <button class="btn primary" id="btnPerfectFix">一键适配此图标</button>
+                <button class="btn ghost" id="btnPerfectAll">一键适配全部直角图标</button>
+              </div>
+              <div class="perfect-report" id="perfectReport"></div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-title">替换图标 <span>支持 PNG/JPG/WebP/SVG/ICO 等 · 自动转 180×180 PNG</span></div>
+            <div class="dropzone" id="dropzone">
+              <div class="drop-inner">
+                <svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+                <b>将图片拖到这里，或点击选择文件</b>
+                <span id="dropHint">也支持直接把文件拖到左侧站点上批量应用</span>
+              </div>
+              <input type="file" id="fileInput" accept="image/*,.png,.jpg,.jpeg,.webp,.gif,.bmp,.avif,.svg,.ico,.tif,.tiff,.heic,.heif" multiple hidden>
+            </div>
+            <div class="icon-tools">
+              <button class="btn small ghost" id="btnFetchFavicon">从网站获取图标</button>
+              <button class="btn small ghost" id="btnDownloadIcon">下载当前图标</button>
+              <button class="btn small danger-ghost" id="btnRemoveIcon">移除自定义图标</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Toast / dialog -->
+    <div class="toast-wrap" id="toastWrap"></div>
+  </main>
+</div>
+
+<div class="modal-backdrop" id="modal" hidden>
+  <div class="modal">
+    <h3 id="modalTitle"></h3>
+    <div class="modal-body" id="modalBody"></div>
+    <div class="modal-actions" id="modalActions"></div>
+  </div>
+</div>
+
+<script src="vendor/jszip.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
