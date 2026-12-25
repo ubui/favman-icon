@@ -58,7 +58,7 @@ func startLifetimeMonitor() {
             let bye = byeReceived
             let idle = Date().timeIntervalSince(lastHeartbeat)
             heartbeatLock.unlock()
-            if connected && idle > 3 && bye {
+            if connected && idle > 2 && bye {
                 exit(0)
             }
             if connected && idle > 75 {
