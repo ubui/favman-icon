@@ -9,14 +9,15 @@ Safari 起始页 / 收藏夹大图标管理器的 Web 版，参照 [Favman](http
 - 自动连接真实的 Safari 图标缓存；若 macOS 首次拦截对 `~/Library/Safari` 的访问，会弹出与原版 Favman 相同的「授权访问」文件夹窗口（也可在「系统设置 → 隐私与安全性 → 完全磁盘访问权限」中勾选）
 - 界面、SQLite 引擎、JSZip、桥接服务与授权助手全部内嵌于可执行文件中
 
-如需重新生成：`python3 FavmanWeb/build-single.py`。
-下方为源码目录说明。
+从 GitHub 下载或 clone 后直接双击 `FavmanWeb.app` 即可，无需安装。若 macOS 首次提示「无法打开，因为来自身份不明的开发者」，右键点击 →「打开」，或执行 `xattr -dr com.apple.quarantine FavmanWeb.app` 后再双击。
+
+如需修改源码后重新生成应用：在项目目录执行 `python3 build-single.py`，会重新构建同目录下的 `FavmanWeb.app`。
 
 ## 功能
 
 - **默认只读取 Safari 收藏夹网页**（`Bookmarks.plist` 收藏夹栏，即起始页个人收藏），可在「收藏夹 / 全部缓存」间切换；不再混入只访问过一次的站点
 - 左侧列出站点，支持搜索筛选、添加、删除、清理无图标残留
-- 把 PNG 拖到右侧拖放区，或直接拖到左侧站点上批量匹配替换
+- 把图片拖到右侧拖放区，或直接拖到左侧站点上批量匹配替换
 - 图标风格切换：`玻璃·小 (0)` / `透明·大 (1)` / `不透明·大 (2)` / `玻璃·大 (3)`，对应 `transparency_analysis_result`
 - 一键恢复默认图标、应用更改（重启 Safari）
 - 导出 / 导入备份（浏览器模式导出为可直接覆盖的 `Touch Icons Cache.zip`）

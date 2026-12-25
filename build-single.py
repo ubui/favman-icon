@@ -16,7 +16,7 @@ import shutil
 import subprocess
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-OUT = os.path.join(os.path.dirname(HERE), 'FavmanWeb.app')
+OUT = os.path.join(HERE, 'FavmanWeb.app')
 
 
 def read(name):

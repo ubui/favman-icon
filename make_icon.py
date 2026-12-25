@@ -12,7 +12,7 @@ import tempfile
 from PIL import Image, ImageDraw
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-BUNDLE = os.path.join(os.path.dirname(HERE), 'FavmanWeb.app')
+BUNDLE = os.path.join(HERE, 'FavmanWeb.app')
 SS = 2
 S = 1024 * SS
 
