@@ -76,9 +76,19 @@ def main():
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
 """)
-    # Clear extended attributes and ad-hoc sign so Finder/Gatekeeper accept it
-    subprocess.run(['xattr', '-cr', OUT], check=False)
-    subprocess.run(['codesign', '--force', '--deep', '--sign', '-', OUT], check=False)
+    # Clear extended attributes (incl. macOS provenance, which is re-added
+    # asynchronously by the system) and ad-hoc sign with a few retries
+    import time
+    for attempt in range(6):
+        subprocess.run(['xattr', '-dr', 'com.apple.provenance', OUT], check=False)
+        subprocess.run(['xattr', '-cr', OUT], check=False)
+        r = subprocess.run(['codesign', '--force', '--deep', '--sign', '-', OUT],
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        if r.returncode == 0:
+            break
+        time.sleep(0.3)
+    else:
+        print('Warning: codesign failed:', r.stderr.decode('utf-8', 'ignore').strip())
 
     print('Built:', OUT)
     print('Native executable:', exe, os.path.getsize(exe), 'bytes')
