@@ -25,15 +25,16 @@ def build_html():
     html = read('index.html')
     css = read('styles.css')
     jszip = read('vendor/jszip.min.js')
-    sqlasm = read('vendor/sql-asm.js')
     app = read('app.js')
     favicon = base64.b64encode(read('favicon.svg').encode('utf-8')).decode('ascii')
     html = html.replace('<link rel="icon" href="favicon.svg" type="image/svg+xml">',
                         '<link rel="icon" href="data:image/svg+xml;base64,' + favicon + '">')
     html = html.replace('<link rel="stylesheet" href="styles.css">', '<style>\n' + css + '\n</style>')
     html = html.replace('<script src="vendor/jszip.min.js"></script>', '<script>\n' + jszip + '\n</script>')
+    # sql.js is NOT inlined: it loads on demand only in browser mode (WASM build
+    # shipped alongside app.html), keeping local-mode startup tiny.
     html = html.replace('<script src="app.js"></script>',
-                        '<script>\n' + sqlasm + '\n</script>\n<script>window.__FAVMAN_STANDALONE__=true;</script>\n<script>\n' + app + '\n</script>')
+                        '<script>window.__FAVMAN_STANDALONE__=true;</script>\n<script>\n' + app + '\n</script>')
     return html
 
 
@@ -54,9 +55,11 @@ def main():
                     '-o', exe, bridge_swift], check=True)
     os.chmod(exe, 0o755)
 
-    # 3. Embedded web UI
+    # 3. Embedded web UI + on-demand WASM SQLite engine
     with open(os.path.join(res, 'app.html'), 'w', encoding='utf-8') as f:
         f.write(html)
+    for asset in ('sql-wasm.js', 'sql-wasm.wasm'):
+        shutil.copy2(os.path.join(HERE, 'vendor', asset), os.path.join(res, asset))
 
     # 4. Bundle metadata
     with open(os.path.join(OUT, 'Contents', 'Info.plist'), 'w', encoding='utf-8') as f:

@@ -211,36 +211,51 @@
     last_response_status_code INTEGER NOT NULL DEFAULT 0
   );`;
 
+  // SQLite is loaded on demand: the local native mode never needs it.
+  // Inside FavmanWeb.app we use the compact WASM build (686 KB, fast);
+  // when opened via file:// (or under a strict CSP) we fall back to asm.js.
+  let sqlEngine = null;
   async function initSql() {
     if (state.sql) return state.sql;
-    if (typeof initSqlJs === 'function') {
-      state.sql = await initSqlJs({});
-      return state.sql;
-    }
-    // jsDelivr's sql-wasm.js can be preloaded by the host page and fail under
-    // strict CSP; sql-asm.js (pure JS build) works everywhere without WASM.
-    const asm = 'vendor/sql-asm.js';
-    const wasm = 'vendor/sql-wasm.js';
-    const candidates = location.protocol === 'file:' ? [asm, wasm] : [wasm, asm];
-    for (const src of candidates) {
+    const cdn = 'https://cdn.jsdelivr.net/npm/sql.js@1.12.0/dist/';
+    const nativeApp = isLocalOrigin && !!(await checkBridge()?.ok);
+    const candidates = nativeApp
+      ? [
+          { src: 'sql-wasm.js', wasm: true },
+          { src: cdn + 'sql-wasm.js', wasm: true }
+        ]
+      : [
+          { src: 'vendor/sql-asm.js', wasm: false },
+          { src: cdn + 'sql-asm.js', wasm: false },
+          { src: 'vendor/sql-wasm.js', wasm: true }
+        ];
+    for (const c of candidates) {
       try {
-        await loadScript(src);
-        state.sql = await initSqlJs(src === wasm ? { locateFile: f => src.replace(/sql-wasm\.js$/, f) } : {});
+        await loadScript(c.src);
+        const opts = c.wasm ? { locateFile: () => c.src.replace(/sql-wasm\.js$/, 'sql-wasm.wasm') } : {};
+        state.sql = await window.initSqlJs(opts);
+        sqlEngine = c;
         return state.sql;
-      } catch (e) { console.warn('sql.js load failed:', src, e.message); }
+      } catch (e) { console.warn('sql.js load failed:', c.src, e.message); }
     }
     throw new Error('SQLite 引擎加载失败');
   }
 
+  const loadedScripts = new Set();
   function loadScript(src) {
+    if (loadedScripts.has(src)) return Promise.resolve();
     return new Promise((resolve, reject) => {
       const s = document.createElement('script');
-      s.src = src; s.onload = resolve; s.onerror = () => reject(new Error('script load failed'));
+      s.src = src;
+      s.onload = () => { loadedScripts.add(src); resolve(); };
+      s.onerror = () => reject(new Error('script load failed'));
       document.head.append(s);
     });
   }
 
+  let browserReady = false;
   async function initBrowserWorkspace() {
+    if (browserReady && state.db) return;
     try { await initSql(); } catch (e) { toast('浏览器模式初始化失败：' + e.message, 'error'); return; }
     state.zip = new JSZip();
     state.db = new state.sql.Database();
@@ -253,6 +268,7 @@
       } catch (e) { console.warn('restore failed', e); }
     }
     await syncBrowserState();
+    browserReady = true;
   }
 
   async function persistBrowser() {
@@ -626,6 +642,7 @@
     }
     state.mode = 'local';
     state.localReady = true;
+    startHeartbeat();
     const prev = new Map(state.sites.map(s => [s.host, s]));
     state.sites = res.sites.map(s => ({ ...(prev.get(s.host) || {}), ...s }));
     if (!state.sites.find(s => s.host === state.selected)) state.selected = state.sites[0]?.host || null;
@@ -633,11 +650,31 @@
     toast(state.source === 'bookmarks' ? '已读取 Safari 收藏夹网页' : '已连接到本地 Safari 图标缓存', 'success');
   }
 
+  let heartbeatStarted = false;
+  function startHeartbeat() {
+    if (heartbeatStarted || !isLocalOrigin) return;
+    heartbeatStarted = true;
+    const ping = () => {
+      if (state.mode === 'local') fetch(bridgeOrigin() + '/api/ping', { cache: 'no-store' }).catch(() => {});
+    };
+    ping();
+    setInterval(ping, 1500);
+    const bye = () => {
+      if (state.mode !== 'local') return;
+      const url = bridgeOrigin() + '/api/bye?preview=' + (state.preview ? '1' : '0');
+      try { navigator.sendBeacon(url, 'bye'); } catch {}
+      try { fetch(url, { method: 'GET', keepalive: true }).catch(() => {}); } catch {}
+      // Safari sometimes drops unload beacons; the 75s heartbeat timeout is the fallback.
+    };
+    window.addEventListener('pagehide', bye);
+    window.addEventListener('beforeunload', bye);
+  }
+
   function disconnectLocal() {
     state.mode = 'browser';
     state.localReady = false;
     render();
-    syncBrowserState();
+    (async () => { await initBrowserWorkspace(); await syncBrowserState(); })();
     toast('已切换回浏览器模式');
   }
 
@@ -1202,11 +1239,11 @@
 
   async function boot() {
     bind();
-    await initBrowserWorkspace();
     const status = await checkBridge();
     if (status?.ok) {
       state.localReady = true;
       state.mode = 'local';
+      startHeartbeat();
       const res = await loadSites();
       if (res?.ok) {
         render();
@@ -1218,7 +1255,10 @@
         connectLocal();
         return;
       }
+      render();
+      return;
     }
+    await initBrowserWorkspace();
     render();
   }
 

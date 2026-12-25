@@ -10,7 +10,15 @@
 		</data>
 		<key>Resources/app.html</key>
 		<data>
-		214Z63q0QTFs4iLmdRCm1Vkju3A=
+		RLFB3c8C1s+4t2OZeOvkETvc43g=
+		</data>
+		<key>Resources/sql-wasm.js</key>
+		<data>
+		thNPXTDc8uFB1XB8Sug5a0NoBN0=
+		</data>
+		<key>Resources/sql-wasm.wasm</key>
+		<data>
+		OvpY2BbDRU+itrpKK0nLJKoQqBI=
 		</data>
 	</dict>
 	<key>files2</key>
@@ -26,7 +34,21 @@
 		<dict>
 			<key>hash2</key>
 			<data>
-			a96H+YFiL9BxGyRTqtWg+Oxbv0OBkdj7xUY0vWK7ixo=
+			YWG8VmOenAqSIKFxmyZLUqcUUdLp85CO6D0ICkXgBJw=
+			</data>
+		</dict>
+		<key>Resources/sql-wasm.js</key>
+		<dict>
+			<key>hash2</key>
+			<data>
+			Q6H0pOQ6OGmuKQxV5n/+FmZSvcWrpVYeDgTu17+WUe4=
+			</data>
+		</dict>
+		<key>Resources/sql-wasm.wasm</key>
+		<dict>
+			<key>hash2</key>
+			<data>
+			CDRgs+nUKOu7uqA5GLpV2jPYEOD7NHDUtdhne0YrLCs=
 			</data>
 		</dict>
 	</dict>

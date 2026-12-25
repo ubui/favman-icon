@@ -27,6 +27,50 @@ let imagesDir = cacheDir.appendingPathComponent("Images", isDirectory: true)
 let bookmarksPath = safariLib.appendingPathComponent("Bookmarks.plist")
 let resourcesDir = Bundle.main.resourceURL ?? home
 
+// Page-lifetime tracking: close the browser tab -> quit the app automatically.
+let startupTime = Date()
+let heartbeatLock = NSLock()
+var lastHeartbeat = Date()
+var hasConnectedPage = false
+var byeReceived = false
+
+func notePageActivity() {
+    heartbeatLock.lock()
+    lastHeartbeat = Date()
+    hasConnectedPage = true
+    heartbeatLock.unlock()
+}
+
+func notePageOpened() {
+    heartbeatLock.lock()
+    lastHeartbeat = Date()
+    hasConnectedPage = true
+    byeReceived = false
+    heartbeatLock.unlock()
+}
+
+func startLifetimeMonitor() {
+    DispatchQueue.global(qos: .utility).async {
+        while true {
+            Thread.sleep(forTimeInterval: 1)
+            heartbeatLock.lock()
+            let connected = hasConnectedPage
+            let bye = byeReceived
+            let idle = Date().timeIntervalSince(lastHeartbeat)
+            heartbeatLock.unlock()
+            if connected && idle > 3 && bye {
+                exit(0)
+            }
+            if connected && idle > 75 {
+                exit(0)
+            }
+            if !connected && Date().timeIntervalSince(startupTime) > 120 {
+                exit(0)
+            }
+        }
+    }
+}
+
 let SCHEMA = """
 CREATE TABLE IF NOT EXISTS cache_settings (
  id INTEGER PRIMARY KEY AUTOINCREMENT, host TEXT NOT NULL UNIQUE,
@@ -255,6 +299,16 @@ func handleRequest(method: String, path: String, query: [String: String], body: 
 
     do {
         switch path {
+        case "/api/ping":
+            notePageActivity()
+            return ok(["ok": true])
+
+        case "/api/bye", "/api/leave":
+            heartbeatLock.lock()
+            byeReceived = true
+            heartbeatLock.unlock()
+            return ok(["ok": true])
+
         case "/api/status":
             return ok(["ok": true, "mode": "local", "platform": "darwin",
                        "cacheDir": cacheDir.path,
@@ -402,6 +456,7 @@ func handleRequest(method: String, path: String, query: [String: String], body: 
 
         default:
             // Static resources from Contents/Resources
+            if path == "/" || path == "/index.html" { notePageOpened() }
             let rel = (path == "/" || path == "/index.html") ? "app.html" : String(path.dropFirst())
             let file = resourcesDir.appendingPathComponent(rel)
             let base = resourcesDir.path + "/"
@@ -525,6 +580,7 @@ if doGrantOnly {
     exit(0)
 }
 
+startLifetimeMonitor()
 DispatchQueue.global().async { startServer() }
 Thread.sleep(forTimeInterval: 0.35)
 if !noOpen {

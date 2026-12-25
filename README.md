@@ -6,8 +6,9 @@ Safari 起始页 / 收藏夹大图标管理器的 Web 版，参照 [Favman](http
 
 项目根目录的 **`FavmanWeb.app`** 是已编译好的原生 macOS 应用（Swift + 系统 SQLite3 / CryptoKit / AppKit），**运行不依赖 Node、Python、sqlite3 CLI 或任何安装**，在访达中双击即可：
 - 自动启动本机 127.0.0.1:8765 服务并打开浏览器
+- 关闭浏览器中的 Favman 网页后，应用会自动退出并释放端口（无需手动清理后台进程）；多标签页时会等所有标签关闭
 - 首次运行时若 macOS 拦截对 `~/Library/Safari` 的访问，会弹出与原版 Favman 相同的「授权访问」文件夹窗口；选中 `~/Library/Safari` 点「授权」即可，只需一次（也可在「系统设置 → 隐私与安全性 → 完全磁盘访问权限」中勾选）
-- 完整界面（HTML/CSS/JS + sql.js + JSZip）与原生桥接服务均打包在 `.app` 内
+- 完整界面与原生桥接均打包在 `.app` 内；本地模式不加载 SQLite，浏览器模式按需加载内置的 WASM 版 sql.js（约 686 KB），整体约 1.2 MB
 
 从 GitHub 下载或 clone 后直接双击 `FavmanWeb.app`。若 macOS 提示「无法打开，因为来自身份不明的开发者」，右键点击 →「打开」，或执行 `xattr -dr com.apple.quarantine FavmanWeb.app` 后再双击。
 
@@ -80,7 +81,8 @@ FavmanWeb/
 ├── app.js                   # 核心逻辑（MD5 / sql.js / JSZip / 拖放 / 桥接）
 ├── vendor/                  # 离线依赖 sql.js + JSZip
 ├── bridge/
-│   ├── favman-bridge.js     # 本机桥接服务（Node 内置模块，优先）
+│   ├── FavmanBridge.swift   # 原生桥接源码（.app 实际使用）
+│   ├── favman-bridge.js     # 本机桥接服务（Node 内置模块，备选）
 │   └── favman-bridge.py     # 本机桥接服务（Python 标准库，备选）
 ├── start.command            # 双击一键启动
 └── README.md
