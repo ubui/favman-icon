@@ -246,6 +246,13 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 .drop-inner b { font-size: 13px; }
 .drop-inner span { font-size: 11.5px; color: var(--muted); }
 .icon-tools { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+.import-sharpen-row { display: flex; align-items: center; gap: 9px; margin-top: 12px; flex-wrap: wrap; font-size: 11.5px; color: var(--muted); }
+.import-sharpen-row label { font-weight: 600; color: var(--text); }
+.import-sharpen-row select {
+  height: 30px; border-radius: 8px; border: 1px solid var(--border); background: #fff;
+  padding: 0 8px; font-size: 12px; color: var(--text); outline: none;
+}
+.import-sharpen-row select:focus { border-color: var(--accent); }
 
 .perfect-body { display: flex; flex-direction: column; gap: 14px; }
 .perfect-compare { display: flex; align-items: center; justify-content: center; gap: 18px; padding: 14px; border-radius: 11px; background: var(--surface-2); }
@@ -477,6 +484,32 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
             </div>
           </div>
 
+          <div class="panel" id="clarityPanel">
+            <div class="panel-title">清晰度增强 <span>USM 锐化 · 渐进式放大</span></div>
+            <div class="perfect-body">
+              <div class="perfect-compare">
+                <div class="cmp-item"><div class="cmp-box" id="clarityBefore"></div><span>当前图标</span></div>
+                <div class="cmp-arrow">→</div>
+                <div class="cmp-item"><div class="cmp-box" id="clarityAfter"></div><span>锐化预览</span></div>
+              </div>
+              <div class="perfect-opts">
+                <label>增强强度
+                  <select id="clarityLevel">
+                    <option value="off">关闭</option>
+                    <option value="light">轻度</option>
+                    <option value="medium" selected>中度（推荐）</option>
+                    <option value="strong">强力</option>
+                  </select>
+                </label>
+              </div>
+              <div class="perfect-actions">
+                <button class="btn primary" id="btnClarityFix">一键锐化此图标</button>
+                <button class="btn ghost" id="btnClarityAll">一键锐化偏糊图标</button>
+              </div>
+              <div class="perfect-report" id="clarityReport"></div>
+            </div>
+          </div>
+
           <div class="panel">
             <div class="panel-title">替换图标 <span>支持 PNG/JPG/WebP/SVG/ICO 等 · 自动转 180×180 PNG</span></div>
             <div class="dropzone" id="dropzone">
@@ -486,6 +519,16 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
                 <span id="dropHint">也支持直接把文件拖到左侧站点上批量应用</span>
               </div>
               <input type="file" id="fileInput" accept="image/*,.png,.jpg,.jpeg,.webp,.gif,.bmp,.avif,.svg,.ico,.tif,.tiff,.heic,.heif" multiple hidden>
+            </div>
+            <div class="import-sharpen-row">
+              <label for="importSharpen">导入清晰度</label>
+              <select id="importSharpen">
+                <option value="off">不增强</option>
+                <option value="light">轻度锐化</option>
+                <option value="medium" selected>中度锐化（推荐）</option>
+                <option value="strong">强力锐化</option>
+              </select>
+              <span>小图自动渐进放大并锐化，清晰大图仅轻微增强</span>
             </div>
             <div class="icon-tools">
               <button class="btn small ghost" id="btnFetchFavicon">从网站获取图标</button>
@@ -663,25 +706,164 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     return (f.type && f.type.startsWith('image/')) || IMAGE_EXTS.test(f.name || '');
   }
 
+  /* ---------------- Clarity / sharpness enhancement ----------------
+   * Classic unsharp mask (USM) on premultiplied RGBA (no dark fringes on
+   * transparent edges), plus progressive 2× upscaling for low-res favicons.
+   */
+  const SHARPEN_LEVELS = {
+    off:    { amount: 0,   sigma: 0   },
+    light:  { amount: 0.6, sigma: 0.9 },
+    medium: { amount: 1.0, sigma: 1.1 },
+    strong: { amount: 1.5, sigma: 1.4 }
+  };
+
+  function canvasPngBytes(c) {
+    return new Promise((resolve, reject) =>
+      c.toBlob(blob => blob ? blob.arrayBuffer().then(b => resolve(new Uint8Array(b))) : reject(new Error('PNG 转换失败')), 'image/png'));
+  }
+
+  // Step up small images by ≤2× each pass so interpolation keeps more detail.
+  function progressiveUpscale(img, size) {
+    const sw = img.naturalWidth || img.width || size;
+    const sh = img.naturalHeight || img.height || size;
+    let cur = img, cw = sw, ch = sh;
+    while (size / Math.max(cw, ch) > 2) {
+      const f = Math.min(2, size / Math.max(cw, ch));
+      const nw = Math.max(1, Math.round(cw * f)), nh = Math.max(1, Math.round(ch * f));
+      const step = document.createElement('canvas');
+      step.width = nw; step.height = nh;
+      const sctx = step.getContext('2d');
+      sctx.imageSmoothingEnabled = true;
+      sctx.imageSmoothingQuality = 'high';
+      sctx.drawImage(cur, 0, 0, nw, nh);
+      cur = step; cw = nw; ch = nh;
+    }
+    const scale = size / Math.max(sw, sh);
+    const w = Math.max(1, Math.round(sw * scale));
+    const h = Math.max(1, Math.round(sh * scale));
+    const c = document.createElement('canvas');
+    c.width = c.height = size;
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(cur, (size - w) / 2, (size - h) / 2, w, h);
+    return ctx;
+  }
+
+  function applyUnsharpMask(ctx, w, h, amount, sigma) {
+    if (!amount || !sigma) return;
+    const src = ctx.getImageData(0, 0, w, h).data;
+    const n = w * h * 4;
+    // Premultiply RGB by alpha so transparent edges never produce dark halos.
+    const pm = new Float32Array(n);
+    for (let i = 0; i < n; i += 4) {
+      const a = src[i + 3] / 255;
+      pm[i] = src[i] * a; pm[i + 1] = src[i + 1] * a; pm[i + 2] = src[i + 2] * a; pm[i + 3] = a;
+    }
+    const radius = Math.max(1, Math.round(sigma * 2));
+    const kernel = new Float32Array(radius * 2 + 1);
+    let ksum = 0;
+    for (let k = -radius; k <= radius; k++) {
+      const v = Math.exp(-(k * k) / (2 * sigma * sigma));
+      kernel[k + radius] = v; ksum += v;
+    }
+    for (let k = 0; k < kernel.length; k++) kernel[k] /= ksum;
+
+    const tmp = new Float32Array(n), blur = new Float32Array(n);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        let r = 0, g = 0, b = 0, a = 0;
+        for (let k = -radius; k <= radius; k++) {
+          const xx = Math.min(w - 1, Math.max(0, x + k));
+          const idx = (y * w + xx) * 4, kw = kernel[k + radius];
+          r += pm[idx] * kw; g += pm[idx + 1] * kw; b += pm[idx + 2] * kw; a += pm[idx + 3] * kw;
+        }
+        const di = (y * w + x) * 4;
+        tmp[di] = r; tmp[di + 1] = g; tmp[di + 2] = b; tmp[di + 3] = a;
+      }
+    }
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        let r = 0, g = 0, b = 0, a = 0;
+        for (let k = -radius; k <= radius; k++) {
+          const yy = Math.min(h - 1, Math.max(0, y + k));
+          const idx = (yy * w + x) * 4, kw = kernel[k + radius];
+          r += tmp[idx] * kw; g += tmp[idx + 1] * kw; b += tmp[idx + 2] * kw; a += tmp[idx + 3] * kw;
+        }
+        const di = (y * w + x) * 4;
+        blur[di] = r; blur[di + 1] = g; blur[di + 2] = b; blur[di + 3] = a;
+      }
+    }
+    const out = ctx.createImageData(w, h);
+    const dst = out.data;
+    for (let i = 0; i < n; i += 4) {
+      const a = Math.min(1, Math.max(0, pm[i + 3] + amount * (pm[i + 3] - blur[i + 3])));
+      for (let ch = 0; ch < 3; ch++) {
+        const v = pm[i + ch] + amount * (pm[i + ch] - blur[i + ch]);
+        dst[i + ch] = Math.round(Math.min(255, Math.max(0, v / Math.max(a, 1e-4))));
+      }
+      dst[i + 3] = Math.round(a * 255);
+    }
+    ctx.putImageData(out, 0, 0);
+  }
+
+  // Laplacian energy: higher means crisper edges. Used to skip already-sharp icons in batch.
+  function measureSharpness(dataUrl) {
+    if (!dataUrl) return Promise.resolve(0);
+    return loadImage(dataUrl).then(img => {
+      const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+      const c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      const ctx = c.getContext('2d', { willReadFrequently: true });
+      ctx.drawImage(img, 0, 0);
+      const d = ctx.getImageData(0, 0, w, h).data;
+      let sum = 0, sq = 0, cnt = 0;
+      for (let y = 1; y < h - 1; y++) {
+        for (let x = 1; x < w - 1; x++) {
+          const i = (y * w + x) * 4;
+          if (d[i + 3] < 200) continue;
+          const l = (p) => 0.299 * d[p] + 0.587 * d[p + 1] + 0.114 * d[p + 2];
+          const lap = 4 * l(i) - l(i - 4) - l(i + 4) - l(i - w * 4) - l(i + w * 4);
+          sum += lap; sq += lap * lap; cnt++;
+        }
+      }
+      return cnt ? Math.sqrt(Math.max(0, sq / cnt - (sum / cnt) ** 2)) : 0;
+    }).catch(() => 0);
+  }
+
+  async function sharpenImage(dataUrl, level = 'medium', maxScale = 1) {
+    const cfg = SHARPEN_LEVELS[level] || SHARPEN_LEVELS.medium;
+    if (!cfg.amount || !dataUrl) return null;
+    const img = await loadImage(dataUrl);
+    const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(img, 0, 0);
+    applyUnsharpMask(ctx, w, h, cfg.amount * maxScale, cfg.sigma);
+    return canvasPngBytes(c);
+  }
+
   // Convert any browser-decodable image to a Safari-ready 180×180 PNG.
   async function normalizeImage(file, size = 180) {
+    const level = ($('#importSharpen') || {}).value || 'medium';
     return new Promise((resolve, reject) => {
       const url = URL.createObjectURL(file);
       const img = new Image();
-      img.onload = () => {
+      img.onload = async () => {
         URL.revokeObjectURL(url);
-        const sw = img.naturalWidth || img.width || size;
-        const sh = img.naturalHeight || img.height || size;
-        const scale = size / Math.max(sw, sh);
-        const w = Math.max(1, Math.round(sw * scale));
-        const h = Math.max(1, Math.round(sh * scale));
-        const c = document.createElement('canvas');
-        c.width = c.height = size;
-        const ctx = c.getContext('2d');
-        ctx.imageSmoothingEnabled = true;
-        ctx.imageSmoothingQuality = 'high';
-        ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
-        c.toBlob(blob => blob ? blob.arrayBuffer().then(b => resolve(new Uint8Array(b))) : reject(new Error('PNG 转换失败')), 'image/png');
+        try {
+          const sw = img.naturalWidth || img.width || size;
+          const sh = img.naturalHeight || img.height || size;
+          let ctx = progressiveUpscale(img, size);
+          // Subtle boost for high-res icons that were downscaled; full strength
+          // for low-res favicons that had to be enlarged.
+          const scale = SHARPEN_LEVELS[level]?.amount
+            ? (Math.max(sw, sh) < size ? 1 : Math.max(sw, sh) >= size * 2 ? 0.5 : 0.75)
+            : 0;
+          applyUnsharpMask(ctx, size, size, (SHARPEN_LEVELS[level]?.amount || 0) * scale, SHARPEN_LEVELS[level]?.sigma || 0);
+          resolve(await canvasPngBytes(ctx.canvas));
+        } catch (e) { reject(e); }
       };
       img.onerror = () => {
         URL.revokeObjectURL(url);
@@ -747,21 +929,21 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   async function initSql() {
     if (state.sql) return state.sql;
     const cdn = 'https://cdn.jsdelivr.net/npm/sql.js@1.12.0/dist/';
-    const nativeApp = isLocalOrigin && !!(await checkBridge()?.ok);
-    const candidates = nativeApp
-      ? [
-          { src: 'sql-wasm.js', wasm: true },
-          { src: cdn + 'sql-wasm.js', wasm: true }
-        ]
-      : [
-          { src: 'vendor/sql-asm.js', wasm: false },
-          { src: cdn + 'sql-asm.js', wasm: false },
-          { src: 'vendor/sql-wasm.js', wasm: true }
-        ];
+    const localApp = isLocalOrigin && !!(await checkBridge()?.ok);
+    const localCandidates = [
+      { src: 'sql-wasm.js', wasm: true, locate: 'sql-wasm.wasm' },
+      { src: cdn + 'sql-wasm.js', wasm: true }
+    ];
+    const candidates = localApp ? localCandidates : [
+      ...localCandidates,
+      { src: 'vendor/sql-asm.js', wasm: false },
+      { src: cdn + 'sql-asm.js', wasm: false },
+      { src: 'vendor/sql-wasm.js', wasm: true, locate: 'vendor/sql-wasm.wasm' }
+    ];
     for (const c of candidates) {
       try {
         await loadScript(c.src);
-        const opts = c.wasm ? { locateFile: () => c.src.replace(/sql-wasm\.js$/, 'sql-wasm.wasm') } : {};
+        const opts = c.wasm ? { locateFile: () => c.locate || c.src.replace(/sql-wasm\.js$/, 'sql-wasm.wasm') } : {};
         state.sql = await window.initSqlJs(opts);
         sqlEngine = c;
         return state.sql;
@@ -776,8 +958,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     return new Promise((resolve, reject) => {
       const s = document.createElement('script');
       s.src = src;
-      s.onload = () => { loadedScripts.add(src); resolve(); };
-      s.onerror = () => reject(new Error('script load failed'));
+      s.onload = () => { if (window.initSqlJs) { loadedScripts.add(src); resolve(); } else reject(new Error('script loaded without initSqlJs')); };
+      s.onerror = () => { s.remove(); reject(new Error('script load failed')); };
       document.head.append(s);
     });
   }
@@ -1496,25 +1678,9 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         if (!r.ok) continue;
         const blob = await r.blob();
         const bytes = new Uint8Array(await blob.arrayBuffer());
-        if (!isPng(bytes)) {
-          // Convert JPEG / ICO / SVG to PNG via canvas
-          const dataUrl = bytesToDataUrl(bytes, blob.type || 'image/png');
-          const png = await new Promise((resolve, reject) => {
-            const img = new Image();
-            img.onload = () => {
-              const c = document.createElement('canvas');
-              const s = Math.max(img.width, img.height);
-              c.width = c.height = Math.min(180, Math.max(64, s || 180));
-              c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-              c.toBlob(b => b.arrayBuffer().then(ab => resolve(new Uint8Array(ab))), 'image/png');
-            };
-            img.onerror = reject;
-            img.src = dataUrl;
-          });
-          await applyIcon(host, png);
-          return;
-        }
-        await applyIcon(host, bytes);
+        const dataUrl = bytesToDataUrl(bytes, blob.type || 'image/png');
+        const png = await normalizeImage(new File([bytes], host + '.png', { type: blob.type || 'image/png' }), 180);
+        await applyIcon(host, png);
         return;
       } catch { /* try next source */ }
     }
@@ -1585,6 +1751,73 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       }]);
   }
 
+  /* ---------------- Clarity UI ---------------- */
+  let clarityPreviewUrl = null;
+  async function renderClarity() {
+    const s = state.sites.find(x => x.host === state.selected);
+    if (!s) return;
+    const before = $('#clarityBefore'), after = $('#clarityAfter'), report = $('#clarityReport');
+    before.innerHTML = s.icon ? `<img src="${s.icon}" alt="">` : '<span style="color:#b0b0b6;font-size:11px">无图标</span>';
+    const level = $('#clarityLevel').value;
+    const bytes = await sharpenImage(s.icon, level);
+    if (clarityPreviewUrl) URL.revokeObjectURL(clarityPreviewUrl);
+    if (bytes) {
+      clarityPreviewUrl = URL.createObjectURL(new Blob([bytes], { type: 'image/png' }));
+      after.innerHTML = `<img src="${clarityPreviewUrl}" alt="">`;
+    } else after.innerHTML = before.innerHTML;
+
+    if (!s.icon) {
+      report.textContent = '当前站点没有图标，先拖入图片后再增强清晰度。';
+      return;
+    }
+    const dim = await loadImage(s.icon).then(img => [img.naturalWidth || img.width, img.naturalHeight || img.height]).catch(() => [0, 0]);
+    const sharpness = await measureSharpness(s.icon);
+    const detail = `${dim[0]}×${dim[1]} · 边缘锐度 ${sharpness.toFixed(1)}`;
+    if (level === 'off') {
+      report.textContent = `清晰度增强已关闭（${detail}）。在「替换图标」中选择强度可作用于新导入的图片。`;
+    } else if (Math.max(dim[0], dim[1]) < 180) {
+      report.innerHTML = `<span class="warn">原图仅 ${dim[0]}×${dim[1]}，放大后会发糊</span>；建议选择「中」或「强」增强，并尽量使用 ≥180px 的源图。`;
+    } else {
+      report.innerHTML = `当前图标 ${detail}。${sharpness < 12 ? '边缘偏柔和，建议增强清晰度。' : '边缘已较锐利，按需选择强度即可。'}`;
+    }
+  }
+
+  async function applyClarityOne(host, silent = false) {
+    const s = state.sites.find(x => x.host === host);
+    if (!s?.icon) return false;
+    const level = $('#clarityLevel').value;
+    const bytes = await sharpenImage(s.icon, level);
+    if (!bytes) return false;
+    await applyIcon(host, bytes, silent);
+    return true;
+  }
+
+  async function applyClarityAll() {
+    const level = $('#clarityLevel').value;
+    if (level === 'off') { toast('请先在「清晰度增强」中选择强度', 'error'); return; }
+    const targets = [];
+    for (const s of state.sites) {
+      if (!s.icon) continue;
+      const dim = await loadImage(s.icon).then(img => Math.max(img.naturalWidth || img.width, img.naturalHeight || img.height)).catch(() => 180);
+      if (dim < 180) targets.push(s.host);
+      else if (await measureSharpness(s.icon) < 12) targets.push(s.host);
+    }
+    if (!targets.length) { toast('所有图标都已足够清晰，无需增强', 'success'); return; }
+    modal('一键增强全部图标清晰度', `<p>检测到 <b>${targets.length}</b> 个偏小或边缘柔和的图标（分辨率低于 180px 或锐度 &lt; 12）。</p>
+      <p>将以「${$('#clarityLevel').selectedOptions[0].textContent}」强度进行 USM 锐化并输出 180×180 PNG。原本清晰的图标会自动跳过；操作前会先自动导出 JSON 备份。</p>`,
+      [{ label: '取消' }, {
+        label: `增强 ${targets.length} 个图标`, cls: 'primary', onClick: async () => {
+          try { await exportBackup(); } catch {}
+          let done = 0;
+          for (const host of targets) {
+            try { if (await applyClarityOne(host, true)) done++; } catch (e) { console.warn(host, e); }
+          }
+          render();
+          toast(`已增强 ${done} 个图标，点击「应用更改」重启 Safari 查看效果`, 'success');
+        }
+      }]);
+  }
+
   /* ---------------- Rendering ---------------- */
   function render() {
     const badge = $('#modeBadge');
@@ -1642,6 +1875,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     $$('.style-opt').forEach(b => b.classList.toggle('active', Number(b.dataset.style) === sel.transparency));
     $('#dropHint').textContent = sel.icon ? '当前已有自定义图标，拖入新图片可替换' : '支持任意常见图片格式；也可直接拖到左侧站点批量匹配';
     renderPerfect();
+    renderClarity();
   }
 
   function showHelp() {
@@ -1655,6 +1889,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         <li>点击「应用更改」重启 Safari；改图标后缓存文件夹会自动锁定，防止 Safari 覆盖。</li>
         <li>「清理站点列表」移除无图标残留；「恢复默认」删除缓存并重建。</li>
         <li><b>自适应完美图标</b>：若某些站点（如京东）在 Safari 起始页显示为矩形直角，是因为原图标四角不透明。点击「一键适配全部直角图标」会自动重制为 180×180 macOS 连续圆角透明图标，并设为「透明 · 大」风格；操作前会自动导出备份。</li>
+        <li><b>清晰度增强</b>：拖入小尺寸图标时自动渐进放大并做 USM 锐化（可在「替换图标」下方调整导入清晰度）；也可在「清晰度增强」面板预览不同强度，对当前图标或全部偏糊图标一键锐化。批量操作前同样会自动导出 JSON 备份。</li>
       </ol>
       <p><b>浏览器模式</b>：完全离线运行，使用 sql.js 维护相同结构的 SQLite 数据库并用 JSZip 管理图标，数据保存在浏览器 IndexedDB，可导出为可直接覆盖 Safari 目录的 ZIP。</p>
       <p>图标资源：<a href="https://macosicons.com" target="_blank">macosicons.com</a> · <a href="https://icons8.com" target="_blank">icons8.com</a></p>
@@ -1733,6 +1968,15 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     $('#btnPerfectBatch').onclick = applyPerfectAll;
     $('#perfectShape').onchange = renderPerfect;
     $('#perfectPadding').onchange = renderPerfect;
+    $('#clarityLevel').onchange = renderClarity;
+    $('#btnClarityFix').onclick = async () => {
+      if (!state.selected) return;
+      if ($('#clarityLevel').value === 'off') { toast('请先选择清晰度增强强度', 'error'); return; }
+      if (await applyClarityOne(state.selected)) {
+        toast('已增强图标清晰度，点击「应用更改」重启 Safari 生效', 'success');
+      }
+    };
+    $('#btnClarityAll').onclick = applyClarityAll;
 
     $('#btnFetchFavicon').onclick = () => state.selected && fetchFavicon(state.selected);
     $('#btnDownloadIcon').onclick = () => {

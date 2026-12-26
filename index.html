@@ -182,6 +182,32 @@
             </div>
           </div>
 
+          <div class="panel" id="clarityPanel">
+            <div class="panel-title">清晰度增强 <span>USM 锐化 · 渐进式放大</span></div>
+            <div class="perfect-body">
+              <div class="perfect-compare">
+                <div class="cmp-item"><div class="cmp-box" id="clarityBefore"></div><span>当前图标</span></div>
+                <div class="cmp-arrow">→</div>
+                <div class="cmp-item"><div class="cmp-box" id="clarityAfter"></div><span>锐化预览</span></div>
+              </div>
+              <div class="perfect-opts">
+                <label>增强强度
+                  <select id="clarityLevel">
+                    <option value="off">关闭</option>
+                    <option value="light">轻度</option>
+                    <option value="medium" selected>中度（推荐）</option>
+                    <option value="strong">强力</option>
+                  </select>
+                </label>
+              </div>
+              <div class="perfect-actions">
+                <button class="btn primary" id="btnClarityFix">一键锐化此图标</button>
+                <button class="btn ghost" id="btnClarityAll">一键锐化偏糊图标</button>
+              </div>
+              <div class="perfect-report" id="clarityReport"></div>
+            </div>
+          </div>
+
           <div class="panel">
             <div class="panel-title">替换图标 <span>支持 PNG/JPG/WebP/SVG/ICO 等 · 自动转 180×180 PNG</span></div>
             <div class="dropzone" id="dropzone">
@@ -191,6 +217,16 @@
                 <span id="dropHint">也支持直接把文件拖到左侧站点上批量应用</span>
               </div>
               <input type="file" id="fileInput" accept="image/*,.png,.jpg,.jpeg,.webp,.gif,.bmp,.avif,.svg,.ico,.tif,.tiff,.heic,.heif" multiple hidden>
+            </div>
+            <div class="import-sharpen-row">
+              <label for="importSharpen">导入清晰度</label>
+              <select id="importSharpen">
+                <option value="off">不增强</option>
+                <option value="light">轻度锐化</option>
+                <option value="medium" selected>中度锐化（推荐）</option>
+                <option value="strong">强力锐化</option>
+              </select>
+              <span>小图自动渐进放大并锐化，清晰大图仅轻微增强</span>
             </div>
             <div class="icon-tools">
               <button class="btn small ghost" id="btnFetchFavicon">从网站获取图标</button>
